@@ -505,6 +505,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     </div>
 
     <style>
+      #pr_calc .trail-item, #pr_calc .trail-item i { font-size: 19px; font-weight: 700; }
+      @media(max-width:480px){ #pr_calc .trail-item, #pr_calc .trail-item i { font-size: 20px; } }
       .pr-field { margin-bottom: 14px; }
       .pr-label { font-size: 13px; font-weight: 600; color: #0F6E56; margin-bottom: 5px; display: block; }
       .pr-input {
@@ -522,7 +524,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
       }
       .pr-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .pr-hint { font-size: 11.5px; color: #999; margin-top: 4px; font-style: italic; }
-      .pr-error { background: #fdf0ee; border: 0.5px solid #f1a89d; border-radius: 8px; padding: 10px 13px; font-size: 13px; color: #c0392b; margin-bottom: 12px; display: none; }
+      .pr-error { background: #fdf0ee; border: 0.5px solid #f1a89d; border-radius: 8px; padding: 10px 13px; font-size: 17px; line-height: 1.4; color: #c0392b; margin-bottom: 12px; display: none; }
       .pr-error.show { display: block; }
       .pr-result {
         background: #1D9E75; border-radius: 14px; padding: 20px; text-align: center; margin-top: 4px;
@@ -542,7 +544,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
       .pr-reset:hover { background: rgba(255,255,255,0.15); }
     </style>
 
-    <div style="padding-bottom:8px">
+    <!-- Step 1: choose purpose -->
+    <div id="pr_choose">
+      <div class="step-q">What is the prorated fee for?</div>
+      <div class="btn-row">
+        <button class="bar-btn" onclick="prOpen('accounting','For Accounting purpose (Month start to end)')"><i class="ti ti-calendar-stats"></i> For Accounting purpose (Month start to end)</button>
+        <button class="bar-btn" onclick="prOpen('joined','Student joined partial month')"><i class="ti ti-user-plus"></i> Student joined partial month</button>
+      </div>
+    </div>
+
+    <!-- Step 2: calculator -->
+    <div id="pr_calc" style="display:none;padding-bottom:8px">
+      <div class="trail"><div class="trail-item"><i class="ti ti-check"></i><span id="pr_purpose"></span></div></div>
 
       <div class="pr-field">
         <label class="pr-label">Format</label>
@@ -609,6 +622,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
         </div>
         <button class="pr-reset" onclick="prReset()"><i class="ti ti-refresh"></i> Reset</button>
       </div>
+      <div class="back-wrap" style="margin-top:12px"><button class="back-btn" onclick="prBack()"><i class="ti ti-arrow-left"></i> Back</button></div>
 
     </div>
   </div>
@@ -677,6 +691,7 @@ function sopPrefix(sopId) {
 function goHome(sopId) {
   const prefix = sopPrefix(sopId);
   if (sopId !== 'sop_prorate' && sopId !== 'sop_tasks' && sopId !== 'sop_messages') restartSOP(prefix, sopId);
+  if (sopId === 'sop_prorate') prBack();
   if (sopId === 'sop_messages') {
     document.getElementById('msg_type_screen').classList.remove('hidden');
     document.querySelectorAll('.msg-detail-screen').forEach(el => el.classList.remove('active'));
@@ -725,6 +740,18 @@ function restartSOP(prefix, sopId) {
   screen.querySelector('.step-box').classList.add('active');
 }
 // ── Prorated Fee Calculator ──────────────────────────────
+let prRoute = '';  // 'accounting' or 'joined'
+function prOpen(route, purpose) {
+  prRoute = route;
+  document.getElementById('pr_purpose').textContent = purpose;
+  document.getElementById('pr_choose').style.display = 'none';
+  document.getElementById('pr_calc').style.display = 'block';
+  prDefaults();
+}
+function prBack() {
+  document.getElementById('pr_calc').style.display = 'none';
+  document.getElementById('pr_choose').style.display = 'block';
+}
 function prCountDays(start, end, monSat) {
   let count = 0, d = new Date(start);
   while (d <= end) {
@@ -745,6 +772,10 @@ function prFmtRs(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
 function prCalc() {
   const errEl = document.getElementById('pr_error');
   errEl.className = 'pr-error';
+  if (prRoute === 'accounting') {
+    errEl.innerHTML = '<strong>Less than 15 continuous days is ok</strong>';
+    errEl.className = 'pr-error show';
+  }
 
   const fmtParts = document.getElementById('pr_format').value.split('|');
   const fmtVal = fmtParts[0];  // 'mf' or 'ms'
@@ -771,8 +802,8 @@ function prCalc() {
     errEl.className = 'pr-error show'; prReset(); return;
   }
   const diffDays = Math.round((endDate - startDate) / 86400000);
-  if (diffDays < 14) {
-    errEl.textContent = '⚠ Start and End Date must be at least 15 consecutive days apart.';
+  if (prRoute === 'joined' && diffDays < 14) {
+    errEl.innerHTML = '⚠ Start and End Date must be at least 15 consecutive days apart.<br><strong>Suggest Guest fee - Continuous days - Bulk fee payment</strong>';
     errEl.className = 'pr-error show'; prReset(); return;
   }
 
@@ -827,8 +858,9 @@ document.getElementById('pr_month').addEventListener('change', function() {
   el.addEventListener('input', prCalc);
 });
 
-// Init prorate defaults on load
-(function() {
+// Fresh start: first format, current month, full month fee
+function prDefaults() {
+  document.getElementById('pr_format').selectedIndex = 0;
   const defaultParts = document.getElementById('pr_format').value.split('|');
   if (defaultParts[1]) document.getElementById('pr_fee').value = defaultParts[1];
   const t = new Date();
@@ -838,7 +870,8 @@ document.getElementById('pr_month').addEventListener('change', function() {
   document.getElementById('pr_start').value = y + '-' + m + '-01';
   document.getElementById('pr_end').value = y + '-' + m + '-' + String(last).padStart(2,'0');
   prCalc();
-})();
+}
+prDefaults();
 </script>
 
 <!-- ═══════════════════════════════════════════
