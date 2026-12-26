@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Critical tasks - Playisto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: calm, corporate, understated
+IDEA: a broadcast news lower-third, one bar per task
+PICTURE: stacked slim ticker bars, each with a navy "Task N" label
+COLOUR and TYPE: navy labels, white bars, thin rules; Inter throughout
+LAYOUT: header with clock, ticker stack. View only: tasks come from a Google Sheet
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0e1116);--panel:light-dark(#ffffff,#171b22);--ink:light-dark(#1a1f2b,#e6e8ec);--soft:light-dark(#6b7280,#9aa1ad);--rule:light-dark(#e3e5e9,#2a2f38);--brand:#12305f;--brand2:#1d4b8f;--danger:light-dark(#b42318,#f97066)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;width:100%;padding:clamp(28px,4vw,56px) max(5vw,16px)}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(26px,3.4vw,34px);line-height:1.05;font-weight:700}
+.clock{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock strong{display:block;font-size:20px;font-weight:600;line-height:1.1}
+.clock span{font-size:13px;color:var(--soft)}
+.stack{display:grid;gap:10px}
+.ticker{display:flex;align-items:stretch;background:var(--panel);border:1px solid var(--rule);border-radius:6px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px -14px rgba(16,24,40,.18);height:60px}
+.tag{flex:none;width:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.2;padding:0 8px;background:var(--brand);color:#fff;font-weight:600;font-size:15px}
+.tag small{font-size:12px;font-weight:500;opacity:.8}
+.ticker:nth-of-type(even) .tag{background:var(--brand2)}
+/* Focus line: sits after Task 3; tasks below it are "later" and dimmed */
+:root{--split-ink:light-dark(#1d4b8f,#7aa7e6)}
+.split{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--split-ink)}
+.split::before,.split::after{content:"";flex:1;height:2px;border-radius:2px}
+.split::before{background:var(--split-ink)}
+.split::after{background:repeating-linear-gradient(90deg,var(--split-ink) 0 6px,transparent 6px 12px);opacity:.6}
+.split ~ .ticker{opacity:.55;transition:opacity .2s}
+.split ~ .ticker:hover{opacity:1}
+.view{position:relative;flex:1;overflow:hidden;display:flex;align-items:center}
+.view::before,.view::after{content:"";position:absolute;top:0;bottom:0;width:36px;z-index:1;pointer-events:none}
+.view::before{left:0;background:linear-gradient(90deg,var(--panel),transparent)}
+.view::after{right:0;background:linear-gradient(-90deg,var(--panel),transparent)}
+.track,.item,.item b{flex:none}
+.track{display:flex;width:max-content;will-change:transform}
+.item{display:flex;align-items:center;white-space:nowrap;font-size:19px;font-weight:500}
+.item b{display:inline-block;width:5px;height:5px;background:var(--brand2);margin:0 28px;transform:rotate(45deg)}
+.empty{padding-left:20px;color:var(--soft);font-size:15px}
+button{font:500 15px Inter,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);padding:0 14px}
+button{cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--soft)}
+button:focus-visible,.back:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}
+.back{display:inline-block;margin-bottom:14px;padding:8px 0;font-size:15px;font-weight:600;color:var(--split-ink);text-decoration:none}
+.back:hover{text-decoration:underline}
+.msg{margin:0;padding:22px;background:var(--panel);border:1px solid var(--rule);border-radius:6px}
+.status{margin:14px 0 0;font-size:13px;color:var(--soft)}
+.status.warn{color:var(--danger);font-weight:600}
+.meta{flex:none;width:420px;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:0 14px;border-left:1px solid var(--rule);font-size:14px;white-space:nowrap}
+.dur{flex:none;width:80px;font-weight:600;font-variant-numeric:tabular-nums}
+.dur.none{color:var(--soft);font-weight:400}
+.imp{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:light-dark(#e8eef8,#1f2a3c);color:var(--split-ink);overflow:hidden;text-overflow:ellipsis;max-width:202px}
+.pri{flex:none;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.pri.p-high{background:light-dark(#fde8e7,#3a1d1b);color:var(--danger)}
+.pri.p-medium{background:light-dark(#e8eef8,#1f2a3c);color:var(--split-ink)}
+.pri.p-low{background:light-dark(#f0f1f3,#262b33);color:var(--soft)}
+.pri.none{background:none;color:var(--soft);font-weight:400;padding:3px 0}
+.hright{display:flex;align-items:center;gap:14px}
+button#pause{min-width:104px;font-weight:600}
+button#pause.on{background:var(--brand);border-color:var(--brand);color:#fff}
+/* No-motion setting: show the full text instead of scrolling it */
+@media(prefers-reduced-motion:reduce){.ticker{height:auto;min-height:60px}.track{width:auto;flex:1;padding:10px 20px}.item{white-space:normal}}
+@media(max-width:600px){.ticker{height:68px}.tag{width:92px;font-size:13px;padding:0 5px}.tag small{font-size:11px}.item{font-size:16px}.meta{width:118px;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:0 6px;font-size:13px}.dur{width:auto}.pri,.imp{font-size:11px;padding:1px 7px}.imp{max-width:100%}.hright{width:100%;justify-content:space-between}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="./">← Back to SOP</a>
+  <header>
+    <h1>Critical tasks</h1>
+    <div class="hright">
+      <button id="pause" aria-pressed="false">❚❚ Pause</button>
+      <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
+    </div>
+  </header>
+  <div class="stack" id="stack" aria-label="Staff task tickers"></div>
+
+  <p class="status" id="status" role="status"></p>
+</main>
+<script>
+// Google Sheet link: File > Share > Publish to web > CSV. Paste it between the quotes.
+const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSR6PdAifasbnHYNSV53c1BdZ2lhYnOZz59ZFc5oPt1nR24kGQ-W-y4Vkw8z3yjlUZI9J1M8lTOLNI7/pub?gid=427364194&single=true&output=csv';
+{
+  const $=id=>document.getElementById(id);
+  const stack=$('stack'),status=$('status'),pause=$('pause');
+  const PACE=120; // scroll speed (same as Speed 3 in the original ticker)
+  const EVERY=2*60*1000; // look for changes in the sheet every 2 minutes
+  const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const fmt=m=>{if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;return h+' h'+(r?' '+r+' min':'')};
+
+  const parseCSV=t=>{ // handles commas, quotes and line breaks inside cells
+    const out=[];let row=[],c='',q=false;t=t.replace(/^\uFEFF/,'');
+    for(let i=0;i<t.length;i++){const ch=t[i];
+      if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+      else if(ch==='"')q=true;
+      else if(ch===','){row.push(c);c=''}
+      else if(ch==='\n'){row.push(c);out.push(row);row=[];c=''}
+      else if(ch!=='\r')c+=ch}
+    if(c||row.length){row.push(c);out.push(row)}
+    return out;
+  };
+  const mins=v=>{v=v.toLowerCase();const h=v.match(/([\d.]+)\s*h/),m=v.match(/([\d.]+)\s*m/);
+    return Math.round(h||m?(h?h[1]*60:0)+(m?+m[1]:0):parseFloat(v)||0)};
+  const pri=v=>{const x=v.trim().toLowerCase();return !x?'':/high|import|urgent/.test(x)?'Important - High':/^med/.test(x)?'Medium':/^low/.test(x)?'Low':v.trim()};
+  const pcls=p=>p==='Medium'?'medium':p==='Low'?'low':'high';
+  const toTasks=text=>{
+    const all=parseCSV(text),hd=all.findIndex(r=>r.some(c=>c.trim().toLowerCase()==='task'));
+    if(hd<0)throw new Error('no "Task" heading found in the sheet');
+    const H=all[hd].map(c=>c.trim().toLowerCase()),col=re=>H.findIndex(h=>re.test(h));
+    const ix={t:col(/^task$/),w:col(/^assign|^staff|^name/),m:col(/^time/),p:col(/^prior/),i:col(/^impact/)};
+    const get=(r,k)=>ix[k]<0?'':(r[ix[k]]||'').replace(/\s+/g,' ').trim();
+    return all.slice(hd+1).map(r=>({t:get(r,'t'),w:get(r,'w'),m:mins(get(r,'m')),p:pri(get(r,'p')),i:get(r,'i')})).filter(x=>x.t);
+  };
+
+  const draw=tasks=>{
+    if(!tasks.length){stack.innerHTML='<p class="msg">No critical tasks right now.</p>';return run()}
+    const top=tasks.slice(0,3).reduce((a,x)=>a+x.m,0);
+    stack.innerHTML=tasks.map((t,i)=>{
+      const line=i===3?`<p class="split" role="separator">Top 3${top?' · '+fmt(top):''} · stay focused above this line</p>`:'';
+      const meta=`<div class="meta"><span class="dur${t.m?'':' none'}">${t.m?fmt(t.m):'– time'}</span>${t.p?`<span class="pri p-${pcls(t.p)}">${esc(t.p)}</span>`:'<span class="pri none">– priority</span>'}${t.i?`<span class="imp" title="${esc(t.i)}">${esc(t.i)}</span>`:''}</div>`;
+      return line+`<div class="ticker"><div class="tag">${t.w?`<span>${esc(t.w)}</span><small>Task ${i+1}</small>`:`Task ${i+1}`}</div><div class="view"><div class="track"><div class="item">${esc(t.t)}</div></div></div>${meta}</div>`;
+    }).join('');
+    run();
+  };
+
+  // All tickers share one cycle: same speed, shorter messages wait for the longest.
+  let anims=[],hold=false,hover=false;
+  const sync=()=>anims.forEach(a=>(hold||hover)?a.pause():a.play());
+  const run=()=>{
+    anims.forEach(a=>a.cancel());anims=[];
+    const tracks=[...stack.querySelectorAll('.track')];
+    if(!tracks.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const list=tracks.map(t=>{const vw=t.parentElement.clientWidth,tw=t.scrollWidth;return{t,vw,tw,d:vw+tw}});
+    const D=Math.max(...list.map(x=>x.d)),T=D/PACE*1000;
+    list.forEach(({t,vw,tw,d})=>{
+      const k=[{transform:`translateX(${vw}px)`,offset:0},{transform:`translateX(${-tw}px)`,offset:d/D}];
+      if(d<D)k.push({transform:`translateX(${-tw}px)`,offset:1});
+      const a=t.animate(k,{duration:T,iterations:Infinity});
+      a.currentTime=list[0].vw/2/PACE*1000; // begin from the middle so text shows at once
+      anims.push(a);
+    });
+    sync();
+  };
+
+  let last=null,okAt='';
+  const say=(m,warn)=>{status.textContent=m;status.classList.toggle('warn',!!warn)};
+  const load=async()=>{
+    if(!SHEET_URL){stack.innerHTML='<p class="msg">The Google Sheet is not connected yet.</p>';return}
+    try{
+      const res=await fetch(SHEET_URL+(SHEET_URL.includes('?')?'&':'?')+'_='+Date.now());
+      if(!res.ok)throw new Error('error '+res.status);
+      const tasks=toTasks(await res.text()),key=JSON.stringify(tasks);
+      if(key!==last){last=key;draw(tasks)} // redraw only when something changed
+      okAt=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+      say('Last checked '+okAt);
+    }catch(e){
+      if(last===null){stack.innerHTML='<p class="msg">Could not load the tasks. Check the internet and refresh. If it continues, inform Santosh.</p>';say('Reason: '+e.message,true)}
+      else say('Could not refresh. Showing the list from '+okAt+'.',true);
+    }
+  };
+
+  stack.addEventListener('mouseenter',()=>{hover=true;sync()});
+  stack.addEventListener('mouseleave',()=>{hover=false;sync()});
+  let rz,w=innerWidth;addEventListener('resize',()=>{if(innerWidth===w)return;w=innerWidth;clearTimeout(rz);rz=setTimeout(run,200)});
+  if(document.fonts)document.fonts.ready.then(run);
+  pause.addEventListener('click',()=>{hold=!hold;pause.textContent=hold?'▶ Play':'❚❚ Pause';pause.classList.toggle('on',hold);pause.setAttribute('aria-pressed',hold);sync()});
+  const tick=()=>{const d=new Date();
+    $('time').textContent=d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+    $('date').textContent=d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})};
+  tick();setInterval(tick,15000);
+  load();setInterval(load,EVERY);
+}
+</script>
+</body>
+</html>
